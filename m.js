@@ -48,6 +48,15 @@ function hen(g) { clearTimeout(henT); henT = setTimeout(noi, g * 1000); }
 // ---------- GIỮ MÀN HÌNH SÁNG, TOÀN MÀN HÌNH, TIẾNG ----------
 let khoa = null, trong = false;
 async function giuSang() { try { if (navigator.wakeLock && document.visibilityState === 'visible') khoa = await navigator.wakeLock.request('screen'); } catch (e) {} }
+// GIỮ MÀN HÌNH DỌC: có trình duyệt Android coi toàn màn hình như xem video nên tự lật ngang. Khoá dọc; khoá không được mà máy vẫn lật thì bỏ toàn màn hình và nhớ lại cho lần sau
+const doc2 = document, nam = () => innerWidth > innerHeight, daApp = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+const khoaDoc = async () => { try { await screen.orientation.lock('portrait'); return true; } catch (e) { return false; } };
+async function toanMan() {
+  if (doc2.fullscreenElement) return khoaDoc(); if (daApp() && await khoaDoc()) return; if (ME.kfs) return;
+  const e = doc2.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen, truoc = nam(); if (!f) return;
+  try { await f.call(e, { navigationUI: 'hide' }); } catch (x) { return; } if (await khoaDoc()) return;
+  setTimeout(() => { if (!truoc && nam()) { ME.kfs = 1; luuME(); try { (doc2.exitFullscreen || doc2.webkitExitFullscreen).call(doc2); } catch (x) {} } }, 1200);
+}
 function moTieng() { audio(); if (AC && AC.state !== 'running') AC.resume().catch(() => {}); if (ss) { try { ss.resume(); if (!moTieng.x) { moTieng.x = 1; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'vi-VN'; ss.speak(u); } } catch (e) {} } }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; giuSang(); if (AC) AC.resume().catch(() => {}); if (trong && !ws && Date.now() - moT > 8000 && !/ sai|không hợp lệ|không được xem/.test(stat.conn)) noi(); }); // bật live xong quay lại game: vào live ngay, khỏi chờ
 document.addEventListener('contextmenu', e => { if (!$('bang').contains(e.target)) e.preventDefault(); });
@@ -60,7 +69,7 @@ $('ten').value = ME.ten || ''; $('ma').value = ME.ma || '';
 const doc = () => { const t = lamTen($('ten').value), m = $('ma').value.trim(), doi = t !== ME.ten || m !== ME.ma; ME.ten = t; ME.ma = m; $('ten').value = t; luuME(); return doi; };
 $('kt').onclick = () => { doc(); moTieng(); noi(); };
 $('loa').onclick = () => { moTieng(); sfx('win'); const co = voices.length; speak('Cô chào cả nhà, mời cả nhà vào quán uống nước nha!', 2); if (!co) setTimeout(() => { if (!voices.length) tt('no', 'Máy chưa có giọng tiếng Việt. Xem mục giọng đọc trong hướng dẫn.'); }, 1500); };
-$('vao').onclick = () => { const doi = doc(); moTieng(); trong = true; $('bang').hidden = true; giuSang(); const e = document.documentElement, f = e.requestFullscreen || e.webkitRequestFullscreen; if (f) try { const p = f.call(e, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (x) {} if (doi || !ws) noi(); };
+$('vao').onclick = () => { const doi = doc(); moTieng(); trong = true; $('bang').hidden = true; giuSang(); toanMan(); if (doi || !ws) noi(); };
 let giu = 0; const thoi = () => clearTimeout(giu); $('c').addEventListener('pointerdown', e => { const r = $('c').getBoundingClientRect(); if ((e.clientY - r.top) / r.height < .2) { thoi(); giu = setTimeout(() => { $('bang').hidden = false; $('bang').scrollTop = 0; }, 2000); } }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) $('c').addEventListener(n, thoi);
 document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { cmd({ k: 'bots', v: +b.dataset.b }); document.querySelectorAll('[data-b]').forEach(x => x.classList.toggle('on', x === b && +b.dataset.b > 0)); });
 document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { const n = +b.dataset.q; cmd({ k: 'fake', ev: 'gift', x: { giftName: (QUA.find(q => q.c === n) || {}).n || 'Quà', diamondCount: n, repeatCount: 1, giftType: 0 } }); });
